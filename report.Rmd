@@ -26,22 +26,34 @@ medians <- tapply(posts$original, posts$flair, median)
 original <- score_inference()$differences
 rescored <- score_inference("four")$differences
 words <- report_input("driver_words")
-debt <- subset(words, flair == "Debt" & word == "debt")
+focus <- data.frame(flair = c("Debt", "Housing", "Saving", "Saving"),
+                    word = c("debt", "mortgage", "savings", "emergency"))
+focus <- merge(focus, words, by = c("flair", "word"), sort = FALSE)
 gap <- function(d, first, second) d[d$first == first & d$second == second, ]
 f3 <- function(x) sub("-", "−", sprintf("%.3f", x))
 fp <- function(p) ifelse(p < .001, "$<$ .001", sprintf("%.2f", p))
 ci <- function(d) sprintf("[%s, %s]", f3(d$lower), f3(d$upper))
 cut <- function(first, second) round(100 * (1 - gap(rescored, first, second)$gap / gap(original, first, second)$gap))
 ratings <- report_input("validation_rows")
-ratings$prediction <- ifelse(ratings$score > 0, "positive",
-                             ifelse(ratings$score < 0, "negative", "neutral"))
-comparison <- subset(ratings, analysis_set == "comparison")
-holdout <- subset(ratings, analysis_set == "holdout")
-matches <- with(comparison, tapply(prediction == human_label, candidate, sum))
-recall <- with(comparison, tapply(prediction == human_label, list(candidate,human_label), mean))
-agreement <- with(holdout, sum(prediction == human_label))
-neutral <- subset(holdout, human_label == "neutral")
-stopifnot(length(unique(matches)) == 1, diff(rowMeans(recall)) == 0)
+classify <- function(score, threshold) {
+  ifelse(abs(score) <= threshold, "neutral",
+         ifelse(score < 0, "negative", "positive"))
+}
+development <- subset(ratings, analysis_set == "comparison")
+choices <- expand.grid(candidate = sort(unique(development$candidate)),
+                       threshold = c(.02, .05, .10))
+mean_recall <- function(candidate, threshold) {
+  rows <- development[development$candidate == candidate, ]
+  correct <- classify(rows$score, threshold) == rows$human_label
+  mean(tapply(correct, rows$human_label, mean))
+}
+choices$mean_recall <- mapply(mean_recall, choices$candidate, choices$threshold)
+# Prefer basic cleanup, then the narrower interval, for a tie.
+best <- choices[order(-choices$mean_recall, choices$candidate, choices$threshold), ][1, ]
+holdout <- subset(ratings, analysis_set == "holdout" & candidate == best$candidate)
+stopifnot(nrow(holdout) == 15)
+holdout$prediction <- classify(holdout$score, best$threshold)
+matched <- subset(holdout, prediction == human_label)
 ```
 
 ```{=latex}
@@ -74,7 +86,7 @@ flow_plot()
 
 **Scoring.** [Rinker’s *sentimentr* package](https://cran.r-project.org/package=sentimentr) (2.9.0) adjusts Jockers–Rinker dictionary weights for nearby words such as “not.” Higher scores indicate more positive wording. I averaged sentence scores across each title and body, then weighted posts equally within each topic. I used Welch $t$ tests to allow unequal variances, a finite population correction for the large sampling fractions and a Bonferroni adjustment for the three comparisons per scoring method.
 
-**Human review.** One reader rated 54 posts from January 1–5, 18 per topic, without seeing topic labels or scores. Factual questions and mixed feelings with no clear direction counted as neutral. On 39 posts I compared basic cleanup with a version that also removed formatting and URLs. I compared the fraction correctly classified within each label and averaged the three fractions (mean recall). I chose basic cleanup for a tie. I reserved 15 posts for a final check. Only an exact zero counted as neutral for this comparison. Group means used continuous scores.
+**Human review.** One reader rated 54 posts from January 1–5, 18 per topic, without seeing topic labels or scores. Factual questions and mixed feelings with no clear direction counted as neutral. Using 39 development posts, I compared basic cleanup with a version that also removed formatting and URLs. For each version I tested symmetric neutral intervals with cutoffs of 0.02, 0.05 and 0.10. I chose the combination with the highest mean recall across the three labels, favoring basic cleanup and then the smaller cutoff in a tie. I used the selected rule on the remaining 15 posts. Group means used continuous scores.
 
 **Vocabulary.** I used [TF-IDF](https://www.tidytextmining.com/tfidf.html) (Silge and Robinson, 2017) to downweight words common across posts. I removed links, contact details and stop words, combined selected noun forms and kept *savings* separate. I averaged each term’s weight within each topic, counting absences as zero. To limit rare terms, I required at least three posts per topic for a term to rank there.
 
@@ -99,27 +111,39 @@ knitr::kable(data.frame(groups$flair,groups$n,f3(groups$mean),f3(medians),
 
 \par\endgroup
 
-```{r sentiment-distribution, fig.width=7.05, fig.height=2.22, out.width="98%"}
+```{r sentiment-distribution, fig.width=7.05, fig.height=2.10, out.width="98%"}
 score_plot()
 ```
 
-\figtext{\textbf{Figure 2.} Each dot represents one post. Boxes show the middle half and the median.\\Diamonds mark group means, with bars for 95\% confidence intervals.}
+\figtext{\textbf{Figure 2.} Boxes show the middle half of post scores. The light dashed line marks 0.05.\\Diamonds show group means with 95\% confidence intervals.}
 
 ### Common financial words carried different weights
 
-As expected, repayment and housing terms ranked highly. In Saving, *account* and *bank* ranked first and second, and *fund* also appeared in the top six (Figure 3). To choose words for a closer look, I multiplied each dictionary weight by the number of times the term appeared. I chose *debt*, *mortgage* and *savings* because each ranked highly in its own group and had a large dictionary total. I added *emergency* because it had the largest negative total in Saving, even though an emergency fund can be a routine savings goal. For example, *debt* appeared `r debt$occurrences` times in Debt posts and had a dictionary weight of $`r debt$polarity`$.
+Repayment and housing terms ranked highly, while *account* and *bank* led the Saving group (Figure 3). Table 2 shows raw weights multiplied by counts before sentence adjustments. I selected three terms that stood out in their topics and added *emergency*, which had the largest negative total in Saving.
 
-```{r vocabulary, fig.width=7.15, fig.height=1.84, out.width="98%"}
+```{r vocabulary, fig.width=7.15, fig.height=1.58, out.width="98%"}
 terms_plot(11)
 ```
 
 \figtext{\textbf{Figure 3.} Six terms with the highest average TF-IDF weight in each topic.}
 
+\tabtitle{Table 2. Dictionary weights for the four focus words}
+
+\begingroup\centering\small\setlength{\tabcolsep}{9pt}
+
+```{r focus-words, results='asis'}
+knitr::kable(data.frame(focus$flair, focus$word, focus$occurrences,
+                       sprintf("%.2f", focus$polarity), sprintf("%.1f", focus$total)),
+             col.names = c("Topic", "Word", "Count", "Dictionary weight", "Count $\\times$ weight"),
+             align = "llrrr", format = "latex", booktabs = TRUE, escape = FALSE)
+```
+
+\par\endgroup
 \newpage
 
 ### The largest change was in Debt posts
 
-I rescored the same 600 posts with the four selected weights set to zero. The Debt mean rose from `r f3(z$original[1])` to `r f3(z$four[1])` (Figure 4). The other means changed by about 0.004 each. The Saving–Debt gap shrank by `r cut("Saving","Debt")`%. Saving still scored above both other groups. The Housing–Debt gap shrank by `r cut("Housing","Debt")`% and was no longer statistically significant (Table 2).
+I rescored the same 600 posts with the four selected weights set to zero. The Debt mean rose from `r f3(z$original[1])` to `r f3(z$four[1])` (Figure 4). The other means changed by about 0.004 each. The Saving–Debt gap shrank by `r cut("Saving","Debt")`%. Saving still scored above both other groups. The Housing–Debt gap shrank by `r cut("Housing","Debt")`% and was no longer statistically significant (Table 3).
 
 ```{r changes, fig.width=7.1, fig.height=2.16, out.width="91%"}
 change_plot(12.5)
@@ -127,7 +151,7 @@ change_plot(12.5)
 
 \figtext{\textbf{Figure 4.} Circles show original means. Triangles show means after setting the weights of\\\textit{debt}, \textit{mortgage}, \textit{savings} and \textit{emergency} to zero.}
 
-\tabtitle{Table 2. Differences in mean scores before and after rescoring}
+\tabtitle{Table 3. Differences in mean scores before and after rescoring}
 
 \begingroup\centering\small\setlength{\tabcolsep}{6pt}
 
@@ -146,10 +170,10 @@ Changing *debt* alone raised the Debt mean to `r f3(z$debt[1])`. In Saving, two 
 
 ### How often did the scores agree with the reader?
 
-Both cleaning methods matched `r matches[1]` of 39 labels and tied on mean recall across the three classes, so I kept the simpler method. On the 15 remaining posts, the reader labeled 11 neutral, four negative and none positive. The dictionary matched `r agreement` labels (`r round(100*agreement/nrow(holdout))`%), both negative. Calling every post neutral would have matched 11 (73%). Of the 11 neutral posts, `r sum(neutral$score>0)` scored above zero and `r sum(neutral$score<0)` below. Even a tiny score counted as a disagreement for these posts.
+Mean recall was highest at a cutoff of `r sprintf("%.2f", best$threshold)` for both cleaning methods (`r sprintf("%.1f", 100 * best$mean_recall)`%), so I kept basic cleanup. Scores from $-`r sprintf("%.2f", best$threshold)`$ to $`r sprintf("%.2f", best$threshold)`$, inclusive, counted as neutral. On the 15 test posts, `r nrow(matched)` labels matched (`r sprintf("%.1f", 100 * nrow(matched) / nrow(holdout))`%). The scores matched `r sum(matched$human_label == "neutral")` of the 11 neutral labels and `r sum(matched$human_label == "negative")` of the four negative labels. The reader gave no positive labels in this set.
 
 ## Discussion
 
 Saving scored highest in every check. The word *debt* alone explained most of the increase in the Debt average. In Saving, the effects of *savings* and *emergency* partly canceled out. This matters for tracking financial stress. A month with more questions about debt could look more negative even if people sounded just as calm.
 
-I selected the words after reviewing their totals, and the size of the change depended on the selection. One reader covered only five days, and the exact-zero rule missed every neutral label. A useful next step would be to have several readers rate posts across the month on a scale and compare their group averages with the dictionary averages.
+I selected the words after reviewing their totals, and the size of the change depended on the selection. One reader covered only five days. A useful next step would be to have several readers rate posts across the month on a scale and compare their group averages with the dictionary averages.

@@ -4,16 +4,15 @@ Yuxuan Li · SURVMETH 727 · Fall 2026
 
 I compared sentiment scores for 600 posts from Reddit’s r/personalfinance in January 2026. Saving posts scored highest. The gap between Saving and Debt fell from 0.086 to 0.046 when I gave four common financial words zero weight.
 
-## Reproduce the paper and slides
+## Paper and slides
 
-Open [report.Rmd](report.Rmd) or [presentation.Rmd](presentation.Rmd) in RStudio and select **Knit**. Both use the included CSV files and [figures.R](scripts/figures.R). You need Pandoc and a LaTeX installation such as TinyTeX.
+The [presentation PDF](presentation.pdf) contains the slides. To reproduce the paper, open [report.Rmd](report.Rmd) in RStudio and select **Knit**. The report uses the included CSV files and [figures.R](scripts/figures.R). You need Pandoc and a LaTeX installation such as TinyTeX.
 
 Alternatively, run these commands in R from the project folder.
 
 ```r
 install.packages(c("rmarkdown", "knitr", "ggplot2"))
 rmarkdown::render("report.Rmd")
-rmarkdown::render("presentation.Rmd")
 ```
 
 ## Data

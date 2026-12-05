@@ -54,15 +54,20 @@ score_plot <- function(size = 12) {
                position = position_jitter(width = 0, height = .18, seed = 727)) +
     geom_boxplot(aes(group = flair, colour = flair), orientation = "y", width = .20,
                  fill = "white", alpha = .74, outlier.shape = NA, linewidth = .55) +
+    geom_vline(xintercept = 0.05, linetype = "dashed", colour = "#A9A9A9", linewidth = .45) +
     geom_errorbar(data = means, aes(y = row, xmin = lower, xmax = upper), orientation = "y",
                   inherit.aes = FALSE, width = .13, linewidth = .62, colour = "#102C36") +
     geom_point(data = means, aes(mean, row), inherit.aes = FALSE, shape = 18,
                colour = "#102C36", size = 2.2) +
     scale_y_continuous(breaks = 1:3, labels = paste0(names(counts), "\n(n = ",counts,")"),
                        limits = c(.58,3.51)) +
-    scale_x_continuous(breaks = seq(-.4,.6,.2), limits = c(-.45,.6)) +
+    scale_x_continuous(breaks = c(-.4, -.2, 0, .05, .2, .4, .6),
+                       labels = c("-0.4", "-0.2", "0.0", "0.05", "0.2", "0.4", "0.6"),
+                       limits = c(-.45, .6)) +
     scale_colour_manual(values = palette_flair) +
-    labs(x = "Post-level sentimentr score") + plot_style(size)
+    labs(x = "Post-level sentiment score") + plot_style(size) +
+    theme(axis.ticks.x = element_line(colour = "#A9A9A9", linewidth = .35),
+          axis.ticks.length = grid::unit(1.5, "pt"))
 }
 
 terms_plot <- function(size = 11) {
