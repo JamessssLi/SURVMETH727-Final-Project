@@ -18,12 +18,12 @@ header-includes:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo=FALSE, message=FALSE, warning=FALSE, fig.align="center")
-source("scripts/05_figures.R", local=TRUE)
+source("scripts/figures.R", local=TRUE)
 f <- report_input("flow_counts")
 count <- function(step) format(f$count[match(step, f$step)], big.mark=",")
 knitr::opts_chunk$set(dev=pdf_engine)
 d <- score_inference()$differences
-r <- score_inference("rescored")$differences
+r <- score_inference("four")$differences
 cut <- function(i) round(100 * (1 - r$gap[i] / d$gap[i]))
 stopifnot(all(d$adjusted_p < .001), all(d$gap > 0))
 ```

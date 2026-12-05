@@ -2,8 +2,7 @@ library(ggplot2)
 
 flairs <- c("Debt", "Housing", "Saving")
 palette_flair <- c(Debt = "#A95334", Housing = "#38698A", Saving = "#15766B")
-source_line <- "Source: Arctic Shift, r/personalfinance, January 2026"
-report_input <- function(name) read.csv(file.path("data", "report", paste0(name, ".csv")))
+report_input <- function(name) read.csv(file.path("data", paste0(name, ".csv")))
 pdf_engine <- if (Sys.info()[["sysname"]] == "Darwin" && !file.exists("/opt/X11/lib/libXrender.1.dylib")) {
   "quartz_pdf"
 } else "cairo_pdf"
@@ -17,9 +16,9 @@ plot_style <- function(size) {
 }
 
 # Independent simple random samples without replacement within each frozen flair.
-# column = "rescored" uses scores with debt, mortgage, savings and emergency set to zero.
-score_inference <- function(column = "score") {
-  posts <- report_input("post_scores")
+# column = "four" uses scores with debt, mortgage, savings and emergency set to zero.
+score_inference <- function(column = "original") {
+  posts <- report_input("scores")
   frame <- report_input("group_counts")
   groups <- do.call(rbind, lapply(split(posts[[column]], posts$flair), function(x)
     data.frame(n = length(x), mean = mean(x), s2 = var(x))))
@@ -44,12 +43,12 @@ score_inference <- function(column = "score") {
 }
 
 score_plot <- function(size = 12) {
-  x <- report_input("post_scores")
+  x <- report_input("scores")
   x$row <- match(x$flair, rev(flairs))
   counts <- table(factor(x$flair, levels = rev(flairs)))
   means <- score_inference()$groups
   means$row <- match(means$flair, rev(flairs)) + .29
-  ggplot(x, aes(score, row)) +
+  ggplot(x, aes(original, row)) +
     geom_vline(xintercept = 0, linetype = "dashed", colour = "#606C71", linewidth = .45) +
     geom_point(aes(colour = flair), size = 1.25, alpha = .32,
                position = position_jitter(width = 0, height = .18, seed = 727)) +
@@ -80,20 +79,6 @@ terms_plot <- function(size = 11) {
     labs(x = "Mean post-level TF-IDF within flair") + plot_style(size)
 }
 
-driver_plot <- function(size = 10) {
-  x <- report_input("driver_words")
-  x$flair <- factor(x$flair, flairs)
-  x <- x[order(x$flair, -x$total), ]
-  x$term <- factor(paste(x$flair, x$word), levels = rev(paste(x$flair, x$word)))
-  ggplot(x, aes(total, term, fill = total > 0)) +
-    facet_wrap(~flair, nrow = 1, scales = "free_y") +
-    geom_col(width = .72) + geom_vline(xintercept = 0, colour = "#273B40", linewidth = .35) +
-    scale_fill_manual(values = c("FALSE" = "#A24E39", "TRUE" = "#197567")) +
-    scale_y_discrete(labels = function(s) sub("^[^ ]+ ", "", s)) +
-    scale_x_continuous(limits = c(-300, 150), breaks = c(-250, 0, 100)) +
-    labs(x = "Dictionary polarity × occurrences") + plot_style(size)
-}
-
 flow_plot <- function() {
   f <- report_input("flow_counts")
   n <- setNames(f$count, f$step)
@@ -115,26 +100,9 @@ flow_plot <- function() {
     scale_y_continuous(expand=expansion(mult=.04)) + theme_void()
 }
 
-if (sys.nframe() == 0L) {
-  dir.create("outputs/figures", recursive = TRUE, showWarnings = FALSE)
-  device <- if (pdf_engine == "quartz_pdf") {
-    function(filename, width, height, ...) grDevices::quartz(type="pdf", file=filename,
-                                                             width=width, height=height)
-  } else grDevices::cairo_pdf
-  save_plot <- function(name, plot, height) {
-    ggsave(file.path("outputs/figures", paste0(name, ".pdf")),
-           plot + labs(caption=source_line) + theme(plot.caption=element_text(size=8, hjust=0)),
-           device=device, width=7, height=height)
-  }
-  save_plot("sentiment", score_plot(), 3.1)
-  save_plot("tfidf", terms_plot(), 2.6)
-  save_plot("driver-words", driver_plot(), 3.35)
-  save_plot("sample-flow", flow_plot() + labs(subtitle="Group counts in Debt / Housing / Saving order"), 1.45)
-}
-
 change_plot <- function(size=14) {
   a <- score_inference()$groups
-  b <- score_inference("rescored")$groups
+  b <- score_inference("four")$groups
   x <- data.frame(topic=factor(a$flair,levels=rev(flairs)),before=a$mean,after=b$mean)
   ggplot(x,aes(y=topic)) +
     geom_segment(aes(x=before,xend=after,yend=topic),colour="#A5B5BB",linewidth=1.5) +

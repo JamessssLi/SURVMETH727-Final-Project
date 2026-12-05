@@ -2,14 +2,9 @@ step,count
 raw_rows,9443
 overlap_rows,81
 unique_posts,9362
-outside_window,0
-within_window,9362
-other_or_missing_flair,7747
 target_flair,1615
-title_unavailable,0
 body_empty,84
 body_removed,183
 body_deleted,6
-no_text_after_markdown,0
 eligible,1342
 sampled,600
