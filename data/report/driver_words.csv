@@ -1,0 +1,31 @@
+flair,word,polarity,occurrences,total
+Debt,debt,-0.75,372,-279
+Debt,would be,-1.05,43,-45.15
+Debt,pay,-0.1,252,-25.200000000000003
+Debt,bankruptcy,-1,25,-25
+Debt,mortgage,-0.4,50,-20
+Debt,credit,0.4,293,117.2
+Debt,interest,0.5,124,62
+Debt,money,0.6,93,55.8
+Debt,like,0.5,88,44
+Debt,balance,0.6,72,43.199999999999996
+Housing,would be,-1.05,82,-86.10000000000001
+Housing,mortgage,-0.4,162,-64.8
+Housing,debt,-0.75,68,-51
+Housing,emergency,-0.75,28,-21
+Housing,gross,-1,19,-19
+Housing,new,0.8,110,88
+Housing,money,0.6,124,74.39999999999999
+Housing,like,0.5,128,64
+Housing,equity,1,54,54
+Housing,good,0.75,57,42.75
+Saving,emergency,-0.75,84,-63
+Saving,would be,-1.05,34,-35.7
+Saving,debt,-0.75,38,-28.5
+Saving,expenses,-0.25,48,-12
+Saving,too much,-2,5,-10
+Saving,money,0.6,224,134.4
+Saving,savings,0.5,195,97.5
+Saving,like,0.5,88,44
+Saving,new,0.8,46,36.800000000000004
+Saving,right,0.8,42,33.6
