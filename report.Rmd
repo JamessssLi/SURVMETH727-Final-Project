@@ -1,0 +1,142 @@
+---
+title-meta: "Debt, Housing, and Saving: How Topic Words Shape Sentiment Scores in Reddit Personal Finance Posts"
+author-meta: "Yuxuan Li"
+fontsize: 11pt
+geometry: margin=0.70in
+colorlinks: true
+urlcolor: teal
+header-includes:
+  - \usepackage{booktabs}
+  - \DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+params:
+  repository_url: "https://github.com/JamessssLi/SURVMETH727-Final-Project"
+output:
+  pdf_document:
+    latex_engine: pdflatex
+---
+
+```{r setup, include=FALSE}
+source("scripts/05_figures.R", local = TRUE)
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, fig.align = "center", dev=pdf_engine)
+s <- report_input("sentiment_summary")
+original <- score_inference()$differences
+rescored <- score_inference("rescored")$differences
+terms <- report_input("driver_words")
+gap <- function(d, first, second) d[d$first == first & d$second == second, ]
+f3 <- function(x) sub("-", "−", sprintf("%.3f", x))
+fp <- function(p) ifelse(p < .001, "$<$ .001", sprintf("%.2f", p))
+ci <- function(d) sprintf("[%s, %s]", f3(d$lower), f3(d$upper))
+cut <- function(first, second) round(100 * (1 - gap(rescored, first, second)$gap / gap(original, first, second)$gap))
+total <- function(group, word) sub("-", "−", sprintf("%+.0f", terms$total[terms$flair == group & terms$word == word]))
+```
+
+```{=latex}
+{\LARGE\bfseries Debt, Housing, and Saving\par}
+\vspace{2pt}
+{\large How Topic Words Shape Sentiment Scores in Reddit Personal Finance Posts\par}
+\vspace{5pt}
+Yuxuan Li \quad $\cdot$ \quad SURVMETH 727 \quad $\cdot$ \quad Fall 2026
+```
+
+## Introduction
+
+“Should I pay off my debt early?” could be a simple budgeting question. Yet the word *debt* carries a negative weight in a widely used sentiment dictionary. This matters if we use online discussions to understand financial concerns. Two groups could receive different scores just because they use different financial terms.
+
+How do sentiment scores differ across Debt, Housing, and Saving posts on Reddit, and how much do common topic words affect those differences? My first aim was to compare average scores. I expected Debt and Housing to score lower than Saving because questions about repayment and housing costs may express more concern. My second aim was to identify common vocabulary in each group and see how the scores changed when selected words received zero weight.
+
+## Data and methods
+
+**Posts and sampling.** I chose r/personalfinance because people discuss all three topics in one community and posts have topic labels called flairs. I used the Arctic Shift API [1] to download posts one day at a time for January 1–31, 2026 (UTC). Using one full month gave each group the same observation period. I combined the JSON records in R and removed 81 duplicate IDs from overlapping pages.
+
+Of 9,362 unique posts, 1,615 had one of the three labels. I required a readable title and body for context. This excluded 84 empty bodies, 183 marked removed and six marked deleted. I randomly drew 200 posts per group without replacement to give each topic equal representation (Figure 1). I sorted by time and ID and used seeds 727, 728 and 729 for Debt, Housing and Saving, respectively.
+
+```{r sample-flow, fig.width=7.05, fig.height=.80, out.width="98%"}
+flow_plot()
+```
+
+**Figure 1. Sample flow.** Counts beneath each total follow Debt / Housing / Saving order. Arctic Shift, January 2026.
+
+**Scoring.** I used *sentimentr* 2.9.0 [2] because it accounts for nearby words such as “not” when applying the Jockers–Rinker dictionary. I combined each title and body, averaged its sentence scores and gave each post equal weight in the group mean. Higher scores indicate more positive wording according to the dictionary. I used Welch t tests to allow different group variances. Since I sampled a large share of each eligible group, I applied a finite population correction. I used a Bonferroni adjustment for the three comparisons in each scoring run.
+
+**Human review.** One reader rated 54 posts from January 1–5, 18 per topic, without seeing group labels or scores. On 39 posts I compared basic spacing and sentence cleanup with an additional step that removed formatting and URLs. I reserved 15 posts for a final check. For both sets, negative and positive scores took the corresponding label. Only exactly zero counted as neutral. I chose the method with higher average recall across the three labels, using basic cleanup for a tie. The group comparisons used continuous scores.
+
+**Vocabulary.** To find words that stood out, I used TF-IDF [3], which gives less weight to words found in many posts. For this step I removed links, contact details and common stop words, combined selected singular and plural forms, and kept *savings* separate. I averaged each word's TF-IDF weights within a group, including zeros for absence, and required at least three posts to reduce the influence of rare terms.
+
+\newpage
+
+## Results
+
+### Saving scored highest, with substantial overlap
+
+All three original means differed (adjusted $p < .001$ for each pair). The medians followed the same order, but individual scores overlapped widely. For example, 0.05 falls inside the middle half of every group (Figure 2).
+
+**Table 1. Sentiment scores by topic.** The last column gives zero weight to *debt*, *mortgage*, *savings* and *emergency*.
+
+```{r means, results='asis'}
+knitr::kable(data.frame(s$flair,s$sampled,f3(s$median),f3(s$mean),f3(score_inference("rescored")$groups$mean)),
+ col.names=c("Topic","Posts","Original median","Original mean","Rescored mean"),align="lrrrr",format="latex",booktabs=TRUE)
+```
+
+```{r sentiment-distribution, fig.width=7.05, fig.height=1.95, out.width="98%"}
+score_plot()
+```
+
+**Figure 2. Post scores and group means.** Dots are posts. Boxes show the middle half and the median. Diamonds with bars show means and 95% CIs. Arctic Shift, January 2026.
+
+### Common financial words carried different weights
+
+As expected, repayment and housing terms ranked highly. Saving posts emphasized accounts and banks, with *fund* also in the top six (Figure 3). I multiplied each word’s dictionary weight by its count to screen terms before accounting for sentence context. I chose *debt*, *mortgage* and *savings* because each ranked highly in its own group and had a large dictionary total. I added *emergency* because it had the largest negative total in Saving, even though an emergency fund can be a routine savings goal. For example, *debt* appeared 372 times in Debt posts, each time with a starting weight of $-0.75$.
+
+```{r vocabulary, fig.width=7.15, fig.height=1.42, out.width="98%"}
+terms_plot(10)
+```
+
+**Figure 3. Six highest mean TF-IDF weights per flair.** Arctic Shift, January 2026.
+
+\newpage
+
+### The largest change was in Debt posts
+
+With all four weights set to zero, the Debt mean rose from 0.035 to 0.070 (Table 1). The other means changed by about 0.004 each. The Saving–Debt gap shrank by `r cut("Saving","Debt")`%. Saving still scored above both other groups. The Housing–Debt gap shrank by `r cut("Housing","Debt")`% and was no longer statistically significant (Table 2).
+
+**Table 2. Differences in mean scores before and after rescoring.** Each set of three comparisons uses simultaneous 95% confidence intervals and Bonferroni-adjusted $p$-values.
+
+```{r gap-table, results='asis'}
+knitr::kable(data.frame(paste(original$first, "−", original$second),
+                        f3(original$gap), ci(original), fp(original$adjusted_p),
+                        f3(rescored$gap), ci(rescored), fp(rescored$adjusted_p)),
+             col.names=c("Comparison", "Original gap", "95\\% CI", "$p$", "Rescored gap", "95\\% CI", "$p$"),
+             format="latex", booktabs=TRUE, escape=FALSE, align="lrrrrrr")
+```
+
+```{r checks, include=FALSE}
+z <- aggregate(. ~ flair,report_input("sensitivity"),mean)
+v <- report_input("validation_rows")
+h <- subset(v,analysis_set=="holdout")
+stopifnot(nrow(h)==15,sum(h$prediction==h$human_label)==2)
+```
+
+I also changed one weight at a time. Changing *debt* alone raised the Debt mean to `r f3(z$debt[1])`. In Saving, two effects partly offset each other. Changing *savings* alone lowered the mean to `r f3(z$savings[3])`, while changing *emergency* alone raised it to `r f3(z$emergency[3])`. When I added *credit*, *money* and *interest* to the original four to include more positive financial terms, the Saving–Debt gap was `r f3(z$expanded[3]-z$expanded[1])`, close to the four-word result of 0.046.
+
+### How often did the scores agree with the reader?
+
+Both cleaning methods matched 6 of 39 labels and tied on average recall across the three classes, so I kept the simpler method. On the 15 remaining posts, the reader labeled 11 neutral, four negative and none positive. The dictionary matched two labels (13%), both negative. Calling every post neutral would have matched 11 (73%). Of the 11 neutral posts, nine scored above zero and two below. Even a tiny score counted as a disagreement for these posts.
+
+## Discussion
+
+The groups ranked as expected. The clearest example of why the gap narrowed was *debt*. Changing just that word raised the Debt average almost as much as changing all four. In Saving, a small change in the mean hid two opposing effects. For example, a study tracking financial stress could therefore mistake a shift in the topics people discuss for a change in how worried they sound.
+
+I chose the four words after inspecting the totals, so the size of the change depends on the words tested. The human check shows why a positive score can be hard to interpret. One reader covered only five days, and the exact-zero rule missed every neutral label. A useful next step would be to have several readers rate posts across the month on a scale and compare their group averages with the dictionary averages.
+
+### References
+
+[1] Arctic Shift. [Historical archive API documentation](https://github.com/ArthurHeitmann/arctic_shift/blob/master/api/README.md).  
+[2] Rinker, T. W. [*sentimentr*: Calculate text polarity sentiment](https://cran.r-project.org/package=sentimentr). R package, version 2.9.0.\
+[3] Silge, J., and Robinson, D. (2017). [Analyzing word and document frequency](https://www.tidytextmining.com/tfidf.html). *Text Mining with R*.
+
+```{r repository, results='asis'}
+if (nzchar(params$repository_url)) {
+  stopifnot(grepl("^https://github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$", params$repository_url))
+  cat("\n[GitHub project files](", params$repository_url, ")\n", sep = "")
+}
+```
