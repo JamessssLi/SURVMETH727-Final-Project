@@ -6,7 +6,11 @@ I compared sentiment scores for 600 posts from Reddit’s r/personalfinance in J
 
 ## Paper and slides
 
-The [presentation PDF](presentation.pdf) contains the slides. To reproduce the paper, open [report.Rmd](report.Rmd) in RStudio and select **Knit**. The report uses the included CSV files and [figures.R](scripts/figures.R). You need Pandoc and a LaTeX installation such as TinyTeX.
+- [Final report (PDF)](report.pdf)
+- [Presentation slides (PDF)](presentation.pdf)
+- [Editable presentation (PowerPoint)](presentation.pptx)
+
+To reproduce the paper, open [report.Rmd](report.Rmd) in RStudio and select **Knit**. The report uses the included CSV files and [figures.R](scripts/figures.R). You need Pandoc and a LaTeX installation such as TinyTeX.
 
 Alternatively, run these commands in R from the project folder.
 
